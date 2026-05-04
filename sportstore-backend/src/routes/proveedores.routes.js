@@ -1,11 +1,12 @@
 const router = require("express").Router();
 const pool = require("../db");
 
-// 1. LISTAR TODOS LOS PROVEEDORES (Solo los activos)
+// 1. LISTAR TODOS LOS PROVEEDORES (Cambiado: Ahora muestra Activos e Inactivos)
 router.get("/", async (req, res) => {
   try {
+    // Eliminamos el "WHERE estado = true" para que la tabla de React reciba todo
     const resultado = await pool.query(
-      "SELECT * FROM proveedores WHERE estado = true ORDER BY id"
+      "SELECT * FROM proveedores ORDER BY id ASC"
     );
     res.json(resultado.rows);
   } catch (error) {
@@ -50,7 +51,7 @@ router.post("/", async (req, res) => {
   }
 });
 
-// 4. ACTUALIZAR PROVEEDOR
+// 4. ACTUALIZAR PROVEEDOR (Este maneja la activación/desactivación manual)
 router.put("/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -74,12 +75,12 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-// 5. DESACTIVAR PROVEEDOR (Borrado lógico)
+// 5. DESACTIVAR PROVEEDOR (Acceso rápido para desactivar)
 router.delete("/:id", async (req, res) => {
   try {
     const { id } = req.params;
     
-    // Al igual que en productos y categorías, cambiamos el estado a false[cite: 7, 8]
+    // Mantiene la lógica de borrado lógico por seguridad[cite: 7, 8]
     const resultado = await pool.query(
       "UPDATE proveedores SET estado = false WHERE id = $1 RETURNING *",
       [id]

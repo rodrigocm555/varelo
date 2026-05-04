@@ -1,353 +1,178 @@
-const router=require("express").Router();
+const router = require("express").Router();
+const pool = require("../db");
+const multer = require("multer");
+const { createClient } = require('@supabase/supabase-js');
 
-const pool=require("../db");
+// Configuración de Supabase (Asegúrate de tener esto en tu .env)
+const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
 
-//LISTAR TODO
-router.get("/", async(req,res)=>{
-try{
-const {buscar,categoria}=req.query;
+// Configuración de Multer para procesar la imagen en memoria antes de subirla
+const storage = multer.memoryStorage();
+const upload = multer({ storage });
 
-let consulta=`
-SELECT
-p.*,
-c.nombre AS categoria
-FROM productos p
-JOIN categorias c
-ON p.categoria_id=c.id
-WHERE p.estado=true
-`;
-
-let valores=[];
-let indice=1;
-
-// BUSCAR POR NOMBRE
-if(buscar){
-
-consulta+=`
-AND LOWER(p.nombre)
-LIKE LOWER($${indice})
-`;
-valores.push(`%${buscar}%`);
-indice++;
-}
-
-// FILTRAR POR CATEGORIA
-if(categoria){
-consulta+=`
-AND p.categoria_id=$${indice}
-`;
-valores.push(categoria);
-}
-
-consulta+=`
-ORDER BY p.id
-`;
-
-const resultado=
-await pool.query(
-consulta,
-valores
-);
-
-res.json(resultado.rows);
-
-}catch(error){
-
-console.error(error);
-
-res.status(500).json({
-error:"Error consultando productos"
+// 1. DASHBOARD ESTADÍSTICAS (Debe ir arriba para evitar errores 404)
+router.get("/estadisticas/dashboard", async (req, res) => {
+  try {
+    const stats = await pool.query(`
+      SELECT 
+        (SELECT COUNT(*)::INT FROM productos WHERE estado = true) as total_productos,
+        (SELECT COUNT(*)::INT FROM productos WHERE stock <= stock_minimo AND estado = true) as productos_stock_bajo,
+        (SELECT COALESCE(SUM(precio * stock), 0)::FLOAT FROM productos WHERE estado = true) as valor_inventario
+    `);
+    
+    // Si la base de datos responde, enviamos la primera fila
+    res.json(stats.rows[0]);
+  } catch (error) {
+    // Esto imprimirá el error real en la terminal del backend para que lo veas
+    console.error("Error detallado en dashboard:", error.message);
+    res.status(500).json({ error: "Error al obtener estadísticas de la base de datos" });
+  }
 });
 
-}
+// 2. LISTAR TODO (Con filtros de búsqueda y categoría)
+router.get("/", async (req, res) => {
+    try {
+        const { buscar, categoria } = req.query;
+        let consulta = `
+            SELECT p.*, c.nombre AS categoria
+            FROM productos p
+            JOIN categorias c ON p.categoria_id = c.id
+            WHERE p.estado = true
+        `;
+        let valores = [];
+        let indice = 1;
 
+        if (buscar) {
+            consulta += ` AND LOWER(p.nombre) LIKE LOWER($${indice})`;
+            valores.push(`%${buscar}%`);
+            indice++;
+        }
+
+        if (categoria) {
+            consulta += ` AND p.categoria_id = $${indice}`;
+            valores.push(categoria);
+            indice++;
+        }
+
+        consulta += ` ORDER BY p.id`;
+        const resultado = await pool.query(consulta, valores);
+        res.json(resultado.rows);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: "Error consultando productos" });
+    }
 });
 
-//STOCK BAJO
-router.get("/stock-bajo", async(req,res)=>{
-
-try{
-
-const resultado=
-await pool.query(
-`
-SELECT
-p.*,
-c.nombre as categoria
-FROM productos p
-JOIN categorias c
-ON p.categoria_id=c.id
-WHERE
-p.stock <= p.stock_minimo
-AND p.estado=true
-ORDER BY p.stock
-`
-);
-
-res.json(resultado.rows);
-
-}catch(error){
-
-console.error(error);
-
-res.status(500).json({
-error:"Error consultando stock bajo"
-});
-}
+// 3. STOCK BAJO
+router.get("/stock-bajo", async (req, res) => {
+    try {
+        const resultado = await pool.query(`
+            SELECT p.*, c.nombre as categoria
+            FROM productos p
+            JOIN categorias c ON p.categoria_id = c.id
+            WHERE p.stock <= p.stock_minimo AND p.estado = true
+            ORDER BY p.stock
+        `);
+        res.json(resultado.rows);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: "Error consultando stock bajo" });
+    }
 });
 
-//DASHBOARD ESTADÍSTICAS
-router.get("/estadisticas/dashboard", async(req,res)=>{
-
-try{
-
-const total=
-await pool.query(
-`
-SELECT COUNT(*)
-FROM productos
-WHERE estado=true
-`
-);
-
-const stockBajo=
-await pool.query(
-`
-SELECT COUNT(*)
-FROM productos
-WHERE stock <= stock_minimo
-AND estado=true
-`
-);
-
-const inventario=
-await pool.query(
-`
-SELECT SUM(precio*stock)
-FROM productos
-WHERE estado=true
-`
-);
-
-res.json({
-
-total_productos:
-total.rows[0].count,
-
-productos_stock_bajo:
-stockBajo.rows[0].count,
-
-valor_inventario:
-inventario.rows[0].sum
-
-});
-}catch(error){
-
-console.error(error);
-
-res.status(500).json({
-error:"Error dashboard"
-});
-}
+// 4. LISTAR UNO ESPECÍFICO
+router.get("/:id", async (req, res) => {
+    try {
+        const id = req.params.id;
+        const resultado = await pool.query("SELECT * FROM productos WHERE id=$1", [id]);
+        res.json(resultado.rows[0]);
+    } catch (error) {
+        res.status(500).json(error);
+    }
 });
 
-//LISTAR UNO EN ESPECÍFICO
-router.get("/:id", async(req,res)=>{
+// 5. CREAR PRODUCTO (Subida a Supabase Storage)
+router.post("/", upload.single("imagen"), async (req, res) => {
+    try {
+        const { nombre, descripcion, precio, stock, stock_minimo, categoria_id } = req.body;
+        let final_url = req.body.imagen_url || null;
 
-try{
+        // Si hay un archivo adjunto, subirlo a Supabase
+        if (req.file) {
+            const fileName = `${Date.now()}_${req.file.originalname.replace(/\s+/g, '_')}`;
+            const { data, error } = await supabase.storage
+                .from('productos') // Asegúrate de que el bucket se llame 'productos'
+                .upload(fileName, req.file.buffer, { contentType: req.file.mimetype });
 
-const id=req.params.id;
+            if (error) throw error;
 
-const resultado=
-await pool.query(
-"SELECT * FROM productos WHERE id=$1",
-[id]
-);
+            const { data: publicData } = supabase.storage.from('productos').getPublicUrl(fileName);
+            final_url = publicData.publicUrl;
+        }
 
-res.json(resultado.rows[0]);
-
-}catch(error){
-
-res.status(500).json(error);
-
-}
-
+        const resultado = await pool.query(
+            `INSERT INTO productos (imagen_url, nombre, descripcion, precio, stock, stock_minimo, categoria_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+            [final_url, nombre, descripcion, precio, stock, stock_minimo, categoria_id]
+        );
+        res.status(201).json(resultado.rows[0]);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: "Error al crear producto" });
+    }
 });
 
-//CREAR PRODUCTO
-router.post("/", async(req,res)=>{
+// 6. ACTUALIZAR PRODUCTO
+router.put("/:id", upload.single("imagen"), async (req, res) => {
+    try {
+        const id = req.params.id;
+        const { nombre, descripcion, precio, stock, stock_minimo, categoria_id, estado } = req.body;
+        let final_url = req.body.imagen_url;
 
-try{
+        if (precio < 0 || stock < 0) {
+            return res.status(400).json({ error: "Valores negativos no permitidos" });
+        }
 
-const {
-imagen_url,
-nombre,
-descripcion,
-precio,
-stock,
-stock_minimo,
-categoria_id
-}=req.body;
+        // Si se sube una nueva imagen
+        if (req.file) {
+            const fileName = `${Date.now()}_${req.file.originalname.replace(/\s+/g, '_')}`;
+            const { error } = await supabase.storage
+                .from('productos')
+                .upload(fileName, req.file.buffer, { contentType: req.file.mimetype });
 
+            if (error) throw error;
+            const { data: publicData } = supabase.storage.from('productos').getPublicUrl(fileName);
+            final_url = publicData.publicUrl;
+        }
 
-const resultado=
-await pool.query(
+        const resultado = await pool.query(
+            `UPDATE productos SET imagen_url=$1, nombre=$2, descripcion=$3, precio=$4, 
+             stock=$5, stock_minimo=$6, categoria_id=$7, estado=$8 WHERE id=$9 RETURNING *`,
+            [final_url, nombre, descripcion, precio, stock, stock_minimo, categoria_id, estado, id]
+        );
 
-`
-INSERT INTO productos
-(
-imagen_url,
-nombre,
-descripcion,
-precio,
-stock,
-stock_minimo,
-categoria_id
-)
-
-VALUES
-($1,$2,$3,$4,$5,$6,$7)
-
-RETURNING *
-`,
-
-[
-imagen_url,
-nombre,
-descripcion,
-precio,
-stock,
-stock_minimo,
-categoria_id
-]
-
-);
-
-
-res.status(201)
-.json(resultado.rows[0]);
-
-}catch(error){
-
-console.error(error);
-
-res.status(500).json(error);
-
-}
-
+        if (resultado.rows.length === 0) return res.status(404).json({ mensaje: "No encontrado" });
+        res.json(resultado.rows[0]);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: "Error al actualizar" });
+    }
 });
 
-//ACTUALIZAR PRODUCTO
-router.put("/:id", async (req,res)=>{
-
-try{
-
-const id=req.params.id;
-
-const{
-imagen_url,
-nombre,
-descripcion,
-precio,
-stock,
-stock_minimo,
-categoria_id,
-estado
-}=req.body;
-
-
-// Validaciones básicas
-if(precio < 0){
-return res.status(400).json({
-error:"El precio no puede ser negativo"
-});
-}
-
-if(stock < 0){
-return res.status(400).json({
-error:"El stock no puede ser negativo"
-});
-}
-
-
-const resultado=
-await pool.query(
-
-`
-UPDATE productos
-SET
-imagen_url=$1,
-nombre=$2,
-descripcion=$3,
-precio=$4,
-stock=$5,
-stock_minimo=$6,
-categoria_id=$7,
-estado=$8
-WHERE id=$9
-RETURNING *
-`,
-
-[
-imagen_url,
-nombre,
-descripcion,
-precio,
-stock,
-stock_minimo,
-categoria_id,
-estado,
-id
-]
-);
-
-if(resultado.rows.length===0){
-return res.status(404).json({
-mensaje:"Producto no encontrado"
-});
-}
-res.json(resultado.rows[0]);
-
-}catch(error){
-console.error(error);
-res.status(500).json({
-error:"Error al actualizar producto"
-});
-}
+// 7. ELIMINAR (DESACTIVAR) PRODUCTO
+router.delete("/:id", async (req, res) => {
+    try {
+        const id = req.params.id;
+        const resultado = await pool.query(
+            "UPDATE productos SET estado=false WHERE id=$1 RETURNING *",
+            [id]
+        );
+        if (resultado.rows.length === 0) return res.status(404).json({ mensaje: "No encontrado" });
+        res.json({ mensaje: "Producto desactivado", producto: resultado.rows[0] });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: "Error al eliminar" });
+    }
 });
 
-//ELIMINAR PRODUCTO
-router.delete("/:id", async (req,res)=>{
-
-try{
-const id=req.params.id;
-const resultado=
-await pool.query(
-
-`
-UPDATE productos
-SET estado=false
-WHERE id=$1
-RETURNING *
-`,
-[id]
-);
-if(resultado.rows.length===0){
-return res.status(404).json({
-mensaje:"Producto no encontrado"
-});
-}
-res.json({
-mensaje:"Producto desactivado",
-producto:resultado.rows[0]
-});
-
-}catch(error){
-console.error(error);
-res.status(500).json({
-error:"Error al eliminar producto"
-});
-}
-});
-
-module.exports=router;
+module.exports = router;
