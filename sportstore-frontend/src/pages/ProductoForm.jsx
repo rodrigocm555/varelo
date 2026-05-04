@@ -1,28 +1,17 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../services/api";
-import { 
-  FaBox, FaSave, FaTrash, FaSyncAlt, FaPlus, FaTimes, FaInfoCircle, FaExclamationTriangle 
-} from "react-icons/fa";
+import { FaBox, FaSave, FaTrash, FaSyncAlt, FaTimes, FaInfoCircle, FaExclamationTriangle } from "react-icons/fa";
 
 export default function ProductoForm() {
-  const { id } = useParams(); // Si hay ID, estamos editando
+  const { id } = useParams();
   const navigate = useNavigate();
-
-  // Estados del Formulario de Producto
-  const [producto, setProducto] = useState({
-    nombre: "",
-    categoria_id: "",
-    precio: 0,
-    stock: 0,
-    stock_minimo: 5,
-    descripcion: "",
-    imagen_url: ""
-  });
-
-  // Estados para Categorías
+  const [file, setFile] = useState(null);
   const [categorias, setCategorias] = useState([]);
   const [nuevaCatNombre, setNuevaCatNombre] = useState("");
+  const [producto, setProducto] = useState({
+    nombre: "", categoria_id: "", precio: 0, stock: 0, stock_minimo: 5, descripcion: "", imagen_url: "", estado: true
+  });
 
   useEffect(() => {
     cargarCategorias();
@@ -45,33 +34,25 @@ export default function ProductoForm() {
 
   const guardarProducto = async (e) => {
     e.preventDefault();
+    const data = new FormData();
+    Object.keys(producto).forEach(key => data.append(key, producto[key]));
+    if (file) data.append("imagen", file);
+
     try {
+      const config = { headers: { "Content-Type": "multipart/form-data" } };
       if (id) {
-        await api.put(`/productos/${id}`, producto);
-        alert("Producto actualizado con éxito");
+        await api.put(`/productos/${id}`, data, config);
       } else {
-        await api.post("/productos", producto);
-        alert("Producto creado con éxito");
+        await api.post("/productos", data, config);
       }
-      navigate("/productos"); // Volver a la lista
+      navigate("/productos");
     } catch (error) {
-      console.error(error);
       alert("Error al guardar el producto");
     }
   };
-
-  const eliminarProducto = async () => {
-    if (window.confirm("¿Estás seguro de desactivar este producto?")) {
-      await api.delete(`/productos/${id}`);
-      navigate("/productos");
-    }
-  };
-
   const crearCategoria = async () => {
     if (!nuevaCatNombre) return;
     try {
-      // Nota: No pasaste la ruta POST de categorias, 
-      // pero asumo que es similar a productos
       await api.post("/categorias", { nombre: nuevaCatNombre });
       setNuevaCatNombre("");
       cargarCategorias();
@@ -81,127 +62,71 @@ export default function ProductoForm() {
     }
   };
 
+
   return (
     <div className="container-fluid p-4 bg-light min-vh-100">
-      {/* Breadcrumb simulado */}
       <nav aria-label="breadcrumb" className="mb-4">
         <ol className="breadcrumb">
           <li className="breadcrumb-item">Inicio</li>
           <li className="breadcrumb-item">Productos</li>
-          <li className="breadcrumb-item active text-danger fw-bold">
-            {id ? "Editar Producto" : "Agregar Producto"}
-          </li>
+          <li className="breadcrumb-item active text-danger fw-bold">{id ? "Editar" : "Agregar"}</li>
         </ol>
       </nav>
 
       <div className="row">
-        {/* Lado Izquierdo: Formulario Principal */}
         <div className="col-lg-8">
           <div className="card border-0 shadow-sm rounded-4 p-4 mb-4">
             <div className="d-flex align-items-center mb-4">
-              <div className="bg-danger p-3 rounded-circle text-white me-3">
-                <FaBox size={24} />
-              </div>
-              <div>
-                <h4 className="mb-0 fw-bold">Información del Producto</h4>
-                <p className="text-muted small mb-0">Completa los datos para el inventario</p>
-              </div>
+              <div className="bg-danger p-3 rounded-circle text-white me-3"><FaBox size={24} /></div>
+              <div><h4 className="mb-0 fw-bold">Información del Producto</h4></div>
             </div>
-
             <form onSubmit={guardarProducto}>
               <div className="mb-3">
-                <label className="form-label fw-semibold">Nombre del Producto*</label>
-                <input 
-                  name="nombre" value={producto.nombre} onChange={handleInputChange}
-                  className="form-control form-control-lg rounded-3" placeholder="Ej. Balón de Fútbol" required 
-                />
+                <label className="form-label fw-semibold">Nombre*</label>
+                <input name="nombre" value={producto.nombre} onChange={handleInputChange} className="form-control rounded-3" required />
               </div>
-
               <div className="mb-3">
-                <label className="form-label fw-semibold">Categoría del Producto*</label>
-                <select 
-                  name="categoria_id" value={producto.categoria_id} onChange={handleInputChange}
-                  className="form-select form-select-lg rounded-3" required
-                >
-                  <option value="">Seleccionar categoría</option>
+                <label className="form-label fw-semibold">Categoría*</label>
+                <select name="categoria_id" value={producto.categoria_id} onChange={handleInputChange} className="form-select rounded-3" required>
+                  <option value="">Seleccionar...</option>
                   {categorias.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                 </select>
               </div>
-
+              <div className="mb-3">
+                <label className="form-label fw-semibold">Adjuntar Imagen</label>
+                <input type="file" onChange={(e) => setFile(e.target.files[0])} className="form-control rounded-3" accept="image/*" />
+              </div>
               <div className="row">
                 <div className="col-md-6 mb-3">
                   <label className="form-label fw-semibold">Precio*</label>
-                  <input 
-                    name="precio" type="number" value={producto.precio} onChange={handleInputChange}
-                    className="form-control form-control-lg rounded-3" placeholder="S/ 0.00" required 
-                  />
+                  <input name="precio" type="number" value={producto.precio} onChange={handleInputChange} className="form-control rounded-3" required />
                 </div>
                 <div className="col-md-6 mb-3">
                   <label className="form-label fw-semibold">Stock*</label>
-                  <input 
-                    name="stock" type="number" value={producto.stock} onChange={handleInputChange}
-                    className="form-control form-control-lg rounded-3" placeholder="0" required 
-                  />
+                  <input name="stock" type="number" value={producto.stock} onChange={handleInputChange} className="form-control rounded-3" required />
                 </div>
               </div>
-
               <div className="mb-4">
-                <label className="form-label fw-semibold">Descripción (Opcional)</label>
-                <textarea 
-                  name="descripcion" value={producto.descripcion} onChange={handleInputChange}
-                  className="form-control rounded-3" rows="4" placeholder="Ej. Balón oficial..."
-                />
+                <label className="form-label fw-semibold">Descripción</label>
+                <textarea name="descripcion" value={producto.descripcion} onChange={handleInputChange} className="form-control rounded-3" rows="3" />
               </div>
-
               <div className="d-flex gap-3">
-                <button type="submit" className="btn btn-danger btn-lg px-5 rounded-3 fw-bold">
-                  <FaSave className="me-2" /> {id ? "Actualizar Producto" : "Guardar Producto"}
-                </button>
-                <button type="button" onClick={() => navigate("/productos")} className="btn btn-outline-secondary btn-lg px-5 rounded-3 fw-bold">
-                  <FaSyncAlt className="me-2" /> Limpiar
-                </button>
+                <button type="submit" className="btn btn-danger btn-lg px-5 rounded-3 fw-bold"><FaSave className="me-2" /> Guardar</button>
+                <button type="button" onClick={() => navigate("/productos")} className="btn btn-outline-secondary btn-lg px-5 rounded-3 fw-bold">Volver</button>
               </div>
             </form>
           </div>
-
-          {/* Banner de Ayuda inferior */}
-          <div className="alert alert-danger border-0 rounded-4 p-3 d-flex align-items-center shadow-sm">
-            <FaInfoCircle className="me-3 fs-4" />
-            <div>
-              <p className="mb-0 fw-bold small text-dark">¿Editando un producto?</p>
-              <p className="mb-0 x-small text-muted" style={{fontSize: '0.8rem'}}>
-                Realiza los cambios necesarios y haz clic en "Actualizar Producto" para guardar.
-              </p>
-            </div>
-          </div>
         </div>
 
-        {/* Lado Derecho: Acciones y Nueva Categoria */}
         <div className="col-lg-4">
-          {/* Acciones */}
           <div className="card border-0 shadow-sm rounded-4 p-4 mb-4">
             <h5 className="fw-bold mb-3">Acciones</h5>
-            <p className="text-muted small">Gestiona el producto desde aquí.</p>
-            <button className="btn btn-danger w-100 py-2 mb-3 rounded-3 fw-bold" disabled={!id}>
-              <FaSyncAlt className="me-2" /> Actualizar Producto
-            </button>
-            <button 
-              type="button" onClick={eliminarProducto} 
-              className="btn btn-outline-danger w-100 py-2 rounded-3 fw-bold" disabled={!id}
-            >
-              <FaTrash className="me-2" /> Eliminar Producto
-            </button>
-            {id && (
-              <div className="mt-3 p-3 bg-warning-subtle rounded-3 d-flex align-items-start">
-                <FaExclamationTriangle className="text-warning me-2 mt-1" />
-                <p className="mb-0 small text-dark" style={{fontSize: '0.75rem'}}>
-                  Al eliminar un producto, esta acción no se puede deshacer.
-                </p>
-              </div>
-            )}
+            <button className="btn btn-danger w-100 py-2 mb-3 rounded-3 fw-bold" disabled={!id}><FaSyncAlt className="me-2" /> Actualizar</button>
+            <button type="button" onClick={() => navigate("/productos")} className="btn btn-outline-danger w-100 py-2 rounded-3 fw-bold" disabled={!id}><FaTrash className="me-2" /> Desactivar</button>
           </div>
+          
 
-          {/* Nueva Categoría */}
+{/* Nueva Categoría */}
           <div className="card border-0 shadow-sm rounded-4 p-4">
             <div className="d-flex justify-content-between align-items-center mb-3">
               <h5 className="fw-bold mb-0">Nueva Categoría</h5>

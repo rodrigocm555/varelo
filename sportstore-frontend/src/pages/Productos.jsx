@@ -1,195 +1,141 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom"; // Importamos Link para la navegación
+import { Link, useNavigate } from "react-router-dom";
 import api from "../services/api";
-import { FaSearch, FaTrash, FaFilter, FaPencilAlt, FaPlus } from "react-icons/fa";
+import { FaSearch, FaTrash, FaPencilAlt, FaPlus, FaCheck, FaExclamationTriangle } from "react-icons/fa";
 
 export default function Productos() {
   const [productos, setProductos] = useState([]);
   const [categorias, setCategorias] = useState([]);
   const [buscar, setBuscar] = useState("");
   const [categoria, setCategoria] = useState("");
+  const [showModal, setShowModal] = useState(false);
+  const [selectedProd, setSelectedProd] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    cargarProductos();
     cargarCategorias();
-  }, []);
+    cargarProductos();
+  }, [buscar, categoria]); 
 
-  async function cargarCategorias() {
+  const cargarCategorias = async () => {
+    const res = await api.get("/categorias");
+    setCategorias(res.data);
+  };
+
+  const cargarProductos = async () => {
+    const res = await api.get(`/productos?buscar=${buscar}&categoria=${categoria}`);
+    setProductos(res.data);
+  };
+
+  const openModal = (p) => {
+    setSelectedProd(p);
+    setShowModal(true);
+  };
+
+  const toggleEstado = async () => {
     try {
-      const res = await api.get("/categorias");
-      setCategorias(res.data);
-    } catch (error) {
-      console.error("Error al cargar categorías", error);
-    }
-  }
-
-  async function cargarProductos() {
-    let url = "/productos";
-    const params = [];
-    if (buscar) params.push(`buscar=${buscar}`);
-    if (categoria) params.push(`categoria=${categoria}`);
-    if (params.length) url += `?${params.join("&")}`;
-
-    try {
-      const res = await api.get(url);
-      setProductos(res.data);
-    } catch (error) {
-      console.error("Error al cargar productos", error);
-    }
-  }
-
-  async function eliminar(id) {
-    if (window.confirm("¿Estás seguro de desactivar este producto?")) {
-      try {
-        await api.delete(`/productos/${id}`);
-        cargarProductos();
-      } catch (error) {
-        console.error("Error al eliminar", error);
-      }
-    }
-  }
+      await api.put(`/productos/${selectedProd.id}`, { ...selectedProd, estado: !selectedProd.estado });
+      setShowModal(false);
+      cargarProductos();
+    } catch (error) { console.error(error); }
+  };
 
   return (
     <div className="container-fluid p-4 bg-light min-vh-100">
       <div className="d-flex justify-content-between align-items-center mb-4">
-        <div>
-          <h1 className="display-6 fw-bold mb-0">Productos</h1>
-          <p className="text-muted">Inicio {">"} <span className="text-danger">Productos</span></p>
-        </div>
-        <Link to="/productos/nuevo" className="btn btn-danger rounded-3 px-4 fw-bold">
-          <FaPlus className="me-2" /> Agregar Producto
-        </Link>
+        <div><h1 className="display-6 fw-bold mb-0">Productos</h1></div>
+        <Link to="/productos/nuevo" className="btn btn-danger rounded-3 px-4 fw-bold"><FaPlus className="me-2" /> Agregar</Link>
       </div>
 
-      {/* Barra de Filtros */}
       <div className="card border-0 shadow-sm p-3 mb-4 rounded-4">
-        <div className="row g-3 align-items-center">
+        <div className="row g-3">
           <div className="col-md-4">
             <div className="input-group">
-              <span className="input-group-text bg-white border-end-0">
-                <FaSearch className="text-muted" />
-              </span>
-              <input
-                value={buscar}
-                onChange={(e) => setBuscar(e.target.value)}
-                placeholder="Buscar Producto..."
-                className="form-control border-start-0 ps-0 shadow-none"
-              />
+              <span className="input-group-text bg-white border-end-0"><FaSearch /></span>
+              <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre..." className="form-control border-start-0 shadow-none" />
             </div>
           </div>
-
           <div className="col-md-3">
-            <div className="input-group">
-              <span className="input-group-text bg-white border-end-0">
-                <FaFilter className="text-muted" />
-              </span>
-              <select
-                value={categoria}
-                onChange={(e) => setCategoria(e.target.value)}
-                className="form-select border-start-0 ps-0 shadow-none text-muted"
-              >
-                <option value="">All Categories</option>
-                {categorias.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nombre}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          
-          <div className="col-md-2">
-             <button onClick={cargarProductos} className="btn btn-dark w-100 rounded-3">Filtrar</button>
+            <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className="form-select shadow-none">
+              <option value="">Todas las Categorías</option>
+              {categorias.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
           </div>
         </div>
       </div>
 
-      {/* Tabla de Productos Estilo Imagen */}
       <div className="card border-0 shadow-sm rounded-4 overflow-hidden">
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
-            <thead className="bg-white">
-              <tr className="text-muted small text-uppercase">
-                <th className="ps-4 py-3">Imagen</th>
-                <th>Nombre del Producto</th>
-                <th>Categoría</th>
-                <th>Precio</th>
-                <th>Stock</th>
-                <th>Estado</th>
-                <th className="text-center">Acciones</th>
+        <table className="table table-hover align-middle mb-0">
+          <thead className="bg-white">
+            <tr className="text-muted small text-uppercase">
+              <th className="ps-4 py-3">Imagen</th>
+              <th>Producto</th>
+              <th>Precio</th>
+              <th>Stock</th>
+              <th>Estado</th>
+              <th className="text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {productos.map((p) => (
+              <tr key={p.id}>
+                <td className="ps-4">
+                  {/* CAMBIO CLAVE: Usamos p.imagen_url directamente porque ya es una URL de Supabase */}
+                  <img 
+                    src={p.imagen_url || 'https://placehold.co/50?text=No+Image'} 
+                    alt={p.nombre}
+                    className="rounded-3 shadow-sm" 
+                    style={{ width: '50px', height: '50px', objectFit: 'cover' }}
+                    onError={(e) => {
+                        e.target.onerror = null; 
+                        e.target.src = 'https://placehold.co/50?text=Error'; 
+                    }}
+                  />
+                </td>
+                <td>
+                    <div className="fw-bold">{p.nombre}</div>
+                    <small className="text-muted">{p.categoria}</small>
+                </td>
+                <td>${p.precio}</td>
+                <td>{p.stock}</td>
+                <td>
+                  <span className={`badge rounded-pill ${p.estado ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}`}>
+                    {p.estado ? "● Activo" : "● Inactivo"}
+                  </span>
+                </td>
+                <td className="text-center">
+                  <button onClick={() => navigate(`/productos/editar/${p.id}`)} className="btn btn-light btn-sm me-2 border" title="Editar"><FaPencilAlt /></button>
+                  <button onClick={() => openModal(p)} className={`btn btn-sm border ${p.estado ? 'text-danger' : 'text-success'}`} title={p.estado ? "Desactivar" : "Activar"}>
+                    {p.estado ? <FaTrash /> : <FaCheck />}
+                  </button>
+                </td>
               </tr>
-            </thead>
-            <tbody className="bg-white">
-              {productos.length > 0 ? (
-                productos.map((p) => (
-                  <tr key={p.id} className="border-bottom">
-                    <td className="ps-4 py-3">
-                      <img 
-                        src={p.imagen_url} 
-                        alt={p.nombre}
-                        className="rounded-3 shadow-sm"
-                        style={{ width: '50px', height: '50px', objectFit: 'cover' }}
-                        // Si la URL falla, ejecuta esta función:
-                        onError={(e) => {
-                            e.target.onerror = null; // Previene bucles infinitos si la imagen de respaldo también falla
-                            e.target.src = 'https://placehold.co/50?text=No+Image'; // Imagen de repuesto
-                        }}
-                    />
-                    </td>
-                    <td>
-                      <div className="fw-bold text-dark">{p.nombre}</div>
-                      <div className="text-muted extra-small" style={{ fontSize: '0.7rem' }}>
-                        ID: {p.id.toString().padStart(4, '0')}
-                      </div>
-                    </td>
-                    <td className="text-muted">{p.categoria}</td>
-                    <td className="fw-bold text-dark">${p.precio}</td>
-                    <td>
-                      <span className={`fw-bold ${p.stock < 10 ? 'text-danger' : 'text-success'}`}>
-                        {p.stock}
-                      </span>
-                    </td>
-                    <td>
-                      {p.stock > 10 ? (
-                        <span className="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3">
-                           ● In Stock
-                        </span>
-                      ) : (
-                        <span className="badge rounded-pill bg-warning-subtle text-warning border border-warning-subtle px-3">
-                           ● Low Stock
-                        </span>
-                      )}
-                    </td>
-                    <td className="text-center">
-                      <div className="d-flex justify-content-center gap-2">
-                        {/* BOTÓN EDITAR - Te manda al formulario */}
-                        <button
-                          onClick={() => navigate(`/productos/editar/${p.id}`)}
-                          className="btn btn-light btn-sm border rounded-3 text-muted"
-                          title="Editar"
-                        >
-                          <FaPencilAlt />
-                        </button>
-                        {/* BOTÓN ELIMINAR */}
-                        <button
-                          onClick={() => eliminar(p.id)}
-                          className="btn btn-light btn-sm border rounded-3 text-danger"
-                          title="Desactivar"
-                        >
-                          <FaTrash />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="7" className="text-center py-5 text-muted">No se encontraron productos.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+            ))}
+            {productos.length === 0 && (
+              <tr>
+                <td colSpan="6" className="text-center py-5 text-muted">No se encontraron productos.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
+
+      {/* Mini Modal de Confirmación */}
+      {showModal && (
+        <div className="modal d-block" style={{backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1050}}>
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content border-0 shadow rounded-4 p-4 text-center">
+              <FaExclamationTriangle className="text-warning mb-3 d-flex m-auto" size={40} />
+              <h5 className="fw-bold">¿Confirmar cambio?</h5>
+              <p className="text-muted small">Vas a {selectedProd?.estado ? 'desactivar' : 'activar'} a <strong>{selectedProd?.nombre}</strong></p>
+              <div className="d-flex gap-2 mt-3">
+                <button className="btn btn-light w-100" onClick={() => setShowModal(false)}>No</button>
+                <button className="btn btn-danger w-100" onClick={toggleEstado}>Sí</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
