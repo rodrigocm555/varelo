@@ -17,12 +17,14 @@ const usuariosRoutes = require("./routes/usuarios.routes");
 const proveedoresRoutes = require("./routes/proveedores.routes");
 const ventasRoutes = require("./routes/ventas.routes");
 const reportesRoutes = require("./routes/reportes.routes");
+const authRoutes = require("./routes/auth.routes");
 
 
 app.use("/api/productos",productosRoutes);
 
 app.use("/api/categorias",categoriasRoutes);
 
+app.use("/api/auth", authRoutes);
 app.use("/api/usuarios", usuariosRoutes);
 app.use("/api/proveedores", proveedoresRoutes);
 app.use("/api/ventas", ventasRoutes);

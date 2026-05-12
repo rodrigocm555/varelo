@@ -47,7 +47,7 @@ export default function Layout() {
           <NavItem to="/proveedores" icon={<FaUsers />} label="Proveedores" />
           <NavItem to="/ventas" icon={<FaShoppingCart />} label="Ventas" />
           <NavItem to="/reportes" icon={<FaChartBar />} label="Reportes" />
-          <NavItem to="/usuario" icon={<FaUserCircle />} label="Usuario" />
+          <NavItem to="/usuarios" icon={<FaUserCircle />} label="Usuarios" />
           <NavItem to="/config" icon={<FaCog />} label="Configuración" />
         </nav>
 

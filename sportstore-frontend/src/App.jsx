@@ -9,6 +9,7 @@ import Reportes from "./pages/Reportes";
 import Proveedores from "./pages/Proveedores";
 import Ventas from "./pages/Ventas";
 import Configuracion from "./pages/Configuracion";
+import Usuarios from "./pages/Usuarios";
 
 // Validador simple
 const ProtectedRoute = ({ children }) => {
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="productos/nuevo" element={<ProductoForm />} />
           <Route path="productos/editar/:id" element={<ProductoForm />} />
           <Route path="categorias" element={<Categorias />} />
+          <Route path="usuarios" element={<Usuarios />} />
           <Route path="reportes" element={<Reportes />} />
           <Route path="proveedores" element={<Proveedores />} />
           <Route path="ventas" element={<Ventas />} />
