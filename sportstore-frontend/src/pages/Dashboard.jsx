@@ -192,8 +192,8 @@ export default function Dashboard() {
       <div className="row g-3">
         <QuickAccessCard to="/productos/nuevo" label="Nuevo Producto" subLabel="Agregar producto" icon={<FaPlus />} color="danger" />
         <QuickAccessCard to="/categorias" label="Nueva categoría" subLabel="Organizar productos" icon={<FaTags />} color="dark" />
-        <QuickAccessCard to="/reportes" label="Ver reportes" subLabel="Estadísticas" icon={<FaFileAlt />} color="success" />
-        <QuickAccessCard to="/usuario" label="Usuarios" subLabel="Gestionar equipo" icon={<FaUsers />} color="info" />
+        {/* <QuickAccessCard to="/reportes" label="Ver reportes" subLabel="Estadísticas" icon={<FaFileAlt />} color="success" /> */}
+        {/* <QuickAccessCard to="/usuario" label="Usuarios" subLabel="Gestionar equipo" icon={<FaUsers />} color="info" /> */}
       </div>
     </div>
   );

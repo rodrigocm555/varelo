@@ -4,7 +4,7 @@ import {
   FaCog, FaSignOutAlt, FaUserCircle 
 } from "react-icons/fa";
 
-const NavItem = ({ to, icon, label }) => {
+const NavItem = ({ to, icon, label, style }) => {
   const location = useLocation();
   const isActive = location.pathname === to || (to !== "/" && location.pathname.startsWith(to));
   
@@ -12,16 +12,17 @@ const NavItem = ({ to, icon, label }) => {
     <Link 
       to={to} 
       className={`nav-link px-4 py-3 d-flex align-items-center gap-3 transition-all ${
-        isActive ? "bg-danger text-white active" : "text-white"
+        isActive ? "bg-danger text-white active" : "text-dark"
       }`}
       style={{ 
         borderRadius: isActive ? '0 25px 25px 0' : '0', 
         marginRight: '15px', 
         textDecoration: 'none',
-        backgroundColor: isActive ? '#dc3545' : 'transparent'
+        backgroundColor: isActive ? '#dc3545' : 'transparent',
+        ...style
       }}
     >
-      <span style={{ color: 'white' }}>{icon}</span>
+      <span style={{ color: isActive ? 'white' : '#212529' }}>{icon}</span>
       <span className="fw-medium"> {label}</span>
     </Link>
   );
@@ -45,10 +46,10 @@ export default function Layout() {
           <NavItem to="/productos" icon={<FaBox />} label="Productos" />
           <NavItem to="/categorias" icon={<FaTags />} label="Categorías" />
           <NavItem to="/proveedores" icon={<FaUsers />} label="Proveedores" />
-          <NavItem to="/ventas" icon={<FaShoppingCart />} label="Ventas" />
-          <NavItem to="/reportes" icon={<FaChartBar />} label="Reportes" />
+          {/* <NavItem to="/ventas" icon={<FaShoppingCart />} label="Ventas" /> */}
+          {/* <NavItem to="/reportes" icon={<FaChartBar />} label="Reportes" /> */}
           <NavItem to="/usuarios" icon={<FaUserCircle />} label="Usuarios" />
-          <NavItem to="/config" icon={<FaCog />} label="Configuración" />
+          {/* <NavItem to="/config" icon={<FaCog />} label="Configuración" /> */}
         </nav>
 
         <div className="p-4 mt-auto" style={{ zIndex: 10 }}>
@@ -80,7 +81,7 @@ export default function Layout() {
           width: 260px; min-width: 260px; height: 100vh;
           position: sticky; top: 0; left: 0;
           display: flex; flex-direction: column;
-          background-image: url('/bannerinventario.png');
+          background-image: url('/vareloinvULTIMO.png');
           background-size: cover; background-position: top center;
           background-repeat: no-repeat; background-color: #000;
           z-index: 1100;

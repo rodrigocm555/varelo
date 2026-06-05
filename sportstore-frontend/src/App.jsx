@@ -32,10 +32,10 @@ export default function App() {
           <Route path="productos/editar/:id" element={<ProductoForm />} />
           <Route path="categorias" element={<Categorias />} />
           <Route path="usuarios" element={<Usuarios />} />
-          <Route path="reportes" element={<Reportes />} />
+          {/* <Route path="reportes" element={<Reportes />} /> */}
           <Route path="proveedores" element={<Proveedores />} />
-          <Route path="ventas" element={<Ventas />} />
-          <Route path="config" element={<Configuracion />} />
+          {/* <Route path="ventas" element={<Ventas />} /> */}
+          {/* <Route path="config" element={<Configuracion />} /> */}
         </Route>
 
         {/* Redirección por defecto */}

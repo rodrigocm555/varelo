@@ -37,7 +37,7 @@ export default function Login() {
         <div
           className="col-md-6 d-none d-md-flex flex-column justify-content-between p-5"
           style={{
-            backgroundImage: "url('/bannertienda.png')",
+            backgroundImage: "url('/varelologinnuevo.png')",
             backgroundSize: 'cover',
             backgroundPosition: 'center',
             backgroundRepeat: 'no-repeat',
